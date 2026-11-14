@@ -4,9 +4,11 @@ import { LogOut, X } from "lucide-react";
 type SignOutDialogProps = {
 	onCancel: () => void;
 	onConfirm: () => void;
+	error: string;
+	isSubmitting: boolean;
 };
 
-export default function SignOutDialog({ onCancel, onConfirm }: SignOutDialogProps) {
+export default function SignOutDialog({ onCancel, onConfirm, error, isSubmitting }: SignOutDialogProps) {
 	const dialogRef = useRef<HTMLElement>(null);
 	const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -55,9 +57,10 @@ export default function SignOutDialog({ onCancel, onConfirm }: SignOutDialogProp
 				</div>
 				<h2 className="mt-4 text-lg font-black text-slate-900" id="sign-out-title">Bạn muốn đăng xuất?</h2>
 				<p className="mt-1.5 text-sm leading-5 text-slate-600">Bạn sẽ cần đăng nhập lại để sử dụng tài khoản.</p>
+				{error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
 				<div className="mt-6 flex justify-end gap-2">
-					<button className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" onClick={onCancel} ref={cancelButtonRef} type="button">Hủy</button>
-					<button className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-bold text-white transition hover:bg-red-700" onClick={onConfirm} type="button"><LogOut aria-hidden="true" className="h-4 w-4" /> Đăng xuất</button>
+					<button className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50" disabled={isSubmitting} onClick={onCancel} ref={cancelButtonRef} type="button">Hủy</button>
+					<button className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-50" disabled={isSubmitting} onClick={onConfirm} type="button"><LogOut aria-hidden="true" className="h-4 w-4" /> {isSubmitting ? "Đang đăng xuất..." : "Đăng xuất"}</button>
 				</div>
 			</section>
 		</div>

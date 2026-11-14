@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { changePassword } from "../../api/services/profile";
+import { updateAuthUser } from "../../features/auth/authStorage";
 
 type ProfileSecurityDialogProps = {
 	token: string;
@@ -7,6 +8,7 @@ type ProfileSecurityDialogProps = {
 };
 
 export default function ProfileSecurityDialog({ token, onClose }: ProfileSecurityDialogProps) {
+	const [authToken, setAuthToken] = useState(token);
 	const [currentPassword, setCurrentPassword] = useState("");
 	const [newPassword, setNewPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
@@ -30,7 +32,9 @@ export default function ProfileSecurityDialog({ token, onClose }: ProfileSecurit
 
 		setIsSubmitting(true);
 		try {
-			await changePassword(token, currentPassword, newPassword);
+			const refreshedToken = await changePassword(authToken, currentPassword, newPassword);
+			setAuthToken(refreshedToken);
+			updateAuthUser({ token: refreshedToken });
 			setCurrentPassword("");
 			setNewPassword("");
 			setConfirmPassword("");

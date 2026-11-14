@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { db } from "../config/db.ts";
+import { serverInstanceId } from "../utils/serverInstance";
 
 export const authenticate = async (
     req: Request,
@@ -34,6 +35,14 @@ export const authenticate = async (
             res.status(401).json({ success: false, message: "Token không hợp lệ" });
             return;
         }
+        if (typeof decoded.tokenVersion !== "number" || !Number.isInteger(decoded.tokenVersion)) {
+            res.status(401).json({ success: false, message: "Token không hợp lệ hoặc đã bị thu hồi" });
+            return;
+        }
+        if (decoded.serverInstanceId !== serverInstanceId) {
+            res.status(401).json({ success: false, message: "Phiên máy chủ đã thay đổi. Vui lòng đăng nhập lại" });
+            return;
+        }
         payload = decoded;
     } catch {
         res.status(401).json({
@@ -45,7 +54,7 @@ export const authenticate = async (
 
     try {
         const result = await db.query(
-            "SELECT id, role FROM users WHERE id = $1 AND status = 'active'",
+            "SELECT id, role, token_version FROM users WHERE id = $1 AND status = 'active'",
             [payload.sub]
         );
         const user = result.rows[0];
@@ -53,7 +62,11 @@ export const authenticate = async (
             res.status(401).json({ success: false, message: "Tài khoản không tồn tại hoặc đã bị khóa" });
             return;
         }
-        res.locals.user = { id: user.id, role: user.role };
+        if (payload.tokenVersion !== user.token_version) {
+            res.status(401).json({ success: false, message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại" });
+            return;
+        }
+        res.locals.user = { id: user.id, role: user.role, tokenVersion: user.token_version };
         next();
     } catch (error: unknown) {
         console.error("Lỗi khi xác thực tài khoản:", error);

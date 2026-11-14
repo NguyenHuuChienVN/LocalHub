@@ -49,6 +49,10 @@ export default function RegisterPage() {
 		<div className="min-h-screen bg-white px-4 py-5 sm:bg-slate-50 sm:px-6 sm:py-10">
 			<section className="mx-auto w-full max-w-[440px] sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-white sm:px-10 sm:py-8 sm:shadow-sm">
 				<div className="text-center"><img className="mx-auto h-14 w-14 object-contain" src={logo} alt="LocalHub" /><h1 className="mt-2 text-2xl font-black tracking-tight text-slate-900">Local<span className="text-blue-600">-Hub</span></h1></div>
+				<div aria-label="Loại tài khoản" className="mt-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1" role="tablist">
+					<Link aria-selected={true} className="rounded-md bg-white px-2 py-2 text-center text-xs font-bold text-blue-700 shadow-sm" role="tab" to="/register">Tài khoản khách hàng</Link>
+					<Link aria-selected={false} className="rounded-md px-2 py-2 text-center text-xs font-bold text-slate-600 hover:text-blue-700" role="tab" to="/register/provider">Tài khoản nhà cung cấp</Link>
+				</div>
 				<div className="mt-10 text-center"><h2 className="text-2xl font-black text-slate-900">Tạo tài khoản</h2><p className="mt-2 text-xs leading-5 text-slate-500">Đăng ký để bắt đầu sử dụng dịch vụ Local-Hub.</p></div>
 				<form className="mt-6 space-y-3" onSubmit={handleSubmit(onSubmit)} noValidate>
 					<div><label className="sr-only" htmlFor="name">Họ và tên</label><div className="relative"><UserRound className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className="h-10 w-full rounded-lg border border-slate-200 pl-10 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" id="name" placeholder="Họ và tên" {...register("name")} /></div>{errors.name && <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>}</div>

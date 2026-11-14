@@ -3,6 +3,7 @@ import MainLayout from "../components/layout/MainLayout";
 import HomePage from "../pages/home/HomePage";
 import LoginPage from "../pages/auth/login/LoginPage";
 import RegisterPage from "../pages/auth/register/RegisterPage";
+import ProviderRegisterPage from "../pages/auth/register/ProviderRegisterPage";
 import ServiceDetailPage from "../pages/services/detail/ServiceDetailPage";
 import ServicesPage from "../pages/services/list/ServicesPage";
 import BookingPage from "../pages/bookings/new/BookingPage";
@@ -17,6 +18,8 @@ import ProfilePage from "../pages/profile/ProfilePage";
 import EditProfilePage from "../pages/profile/EditProfilePage";
 import AboutPage from "../pages/about/AboutPage";
 import PrivateRoute from "./PrivateRoute";
+import AdminRoute from "./AdminRoute";
+import AdminProvidersPage from "../pages/admin/AdminProvidersPage";
 
 export const router = createBrowserRouter([
 	{
@@ -25,6 +28,7 @@ export const router = createBrowserRouter([
 			{ path: "/", element: <HomePage /> },
 			{ path: "/login", element: <LoginPage /> },
 			{ path: "/register", element: <RegisterPage /> },
+			{ path: "/register/provider", element: <ProviderRegisterPage /> },
 			{ path: "/services", element: <ServicesPage /> },
 			{ path: "/services/:serviceId", element: <ServiceDetailPage /> },
 			{ path: "/providers", element: <ProvidersPage /> },
@@ -41,6 +45,10 @@ export const router = createBrowserRouter([
 					{ path: "/bookings", element: <BookingsPage /> },
 					{ path: "/provider/bookings", element: <ProviderBookingsPage /> },
 					{ path: "/profile/edit", element: <EditProfilePage /> },
+					{
+						element: <AdminRoute />,
+						children: [{ path: "/admin/providers", element: <AdminProvidersPage /> }],
+					},
 				],
 			},
 		],

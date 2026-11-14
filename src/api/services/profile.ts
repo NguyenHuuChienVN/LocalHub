@@ -109,11 +109,15 @@ export async function fetchProfileAvatar(token: string): Promise<Blob> {
 	return image;
 }
 
-export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<void> {
-	await authenticatedRequest("/users/me/password", token, {
+export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<string> {
+	const result = await authenticatedRequest<{ token?: string }>("/users/me/password", token, {
 		method: "PUT",
 		body: JSON.stringify({ currentPassword, newPassword }),
 	});
+	if (!result.token) {
+		throw new Error("Đổi mật khẩu thành công nhưng không nhận được phiên đăng nhập mới.");
+	}
+	return result.token;
 }
 
 export async function deactivateAccount(token: string, currentPassword: string): Promise<void> {

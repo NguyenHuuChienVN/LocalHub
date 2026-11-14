@@ -53,7 +53,7 @@ export default function ProvidersPage() {
 					<h2 className="text-2xl font-black max-sm:text-xl">Bạn có tay nghề? Nhận khách cùng LocalHub</h2>
 					<p className="mt-1 text-sm text-blue-50">Tạo hồ sơ miễn phí, tự đặt giá và lịch làm việc.</p>
 				</div>
-				<Link className="shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-600 transition hover:bg-blue-50" to="/register">Trở thành nhà cung cấp</Link>
+				<Link className="shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-600 transition hover:bg-blue-50" to="/register/provider">Trở thành nhà cung cấp</Link>
 			</section>
 		</div>
 	);

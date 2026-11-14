@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { logoutFromServer } from "../../api/services/auth";
 import { clearAuthUser, getAuthUser, type AuthUser } from "../../features/auth/authStorage";
 import SignOutDialog from "../../components/common/SignOutDialog";
 import { useProfileAvatar } from "../../hooks/useProfileAvatar";
@@ -50,6 +51,8 @@ export default function ProfilePage() {
 	const location = useLocation();
 	const [authUser, setAuthUser] = useState<AuthUser | null>(() => getAuthUser());
 	const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+	const [isSigningOut, setIsSigningOut] = useState(false);
+	const [signOutError, setSignOutError] = useState("");
 	const profileUpdated = (location.state as { profileUpdated?: boolean } | null)?.profileUpdated;
 	const avatar = useProfileAvatar(authUser?.avatarUrl, authUser?.token);
 
@@ -63,10 +66,23 @@ export default function ProfilePage() {
 	}, []);
 
 	function handleSignOut() {
+		setSignOutError("");
 		setIsSignOutOpen(true);
 	}
 
-	function confirmSignOut() {
+	async function confirmSignOut() {
+		if (authUser?.token) {
+			setIsSigningOut(true);
+			setSignOutError("");
+			try {
+				await logoutFromServer(authUser.token);
+			} catch (error) {
+				setSignOutError(error instanceof Error ? error.message : "Không thể đăng xuất. Vui lòng thử lại.");
+				return;
+			} finally {
+				setIsSigningOut(false);
+			}
+		}
 		clearAuthUser();
 		setIsSignOutOpen(false);
 		navigate("/", { replace: true });
@@ -111,7 +127,7 @@ export default function ProfilePage() {
 					{supportRows.map((row) => <AccountRow {...row} key={row.label} />)}
 				</div>
 				<button className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700" onClick={handleSignOut} type="button">Đăng xuất</button>
-				{isSignOutOpen && <SignOutDialog onCancel={() => setIsSignOutOpen(false)} onConfirm={confirmSignOut} />}
+				{isSignOutOpen && <SignOutDialog error={signOutError} isSubmitting={isSigningOut} onCancel={() => setIsSignOutOpen(false)} onConfirm={() => void confirmSignOut()} />}
 			</section>
 		</div>
 	);

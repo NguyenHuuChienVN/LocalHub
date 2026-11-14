@@ -1,6 +1,7 @@
 import { Bell, CalendarDays, ChevronDown, LogOut, MapPin, Search, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { logoutFromServer } from "../../api/services/auth";
 import { clearAuthUser, getAuthUser, type AuthUser } from "../../features/auth/authStorage";
 import SignOutDialog from "../common/SignOutDialog";
 import logo from "../../assets/images/logo-nha.png";
@@ -20,6 +21,8 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 	const [query, setQuery] = useState("");
 	const [isAccountOpen, setIsAccountOpen] = useState(false);
 	const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+	const [isSigningOut, setIsSigningOut] = useState(false);
+	const [signOutError, setSignOutError] = useState("");
 	const [authUser, setAuthUser] = useState<AuthUser | null>(() => getAuthUser());
 	const avatar = useProfileAvatar(authUser?.avatarUrl, authUser?.token);
 	const isActive = (href: string) => href === "/" ? pathname === href : pathname.startsWith(href);
@@ -52,10 +55,23 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 
 	function handleSignOut() {
 		setIsAccountOpen(false);
+		setSignOutError("");
 		setIsSignOutOpen(true);
 	}
 
-	function confirmSignOut() {
+	async function confirmSignOut() {
+		if (authUser?.token) {
+			setIsSigningOut(true);
+			setSignOutError("");
+			try {
+				await logoutFromServer(authUser.token);
+			} catch (error) {
+				setSignOutError(error instanceof Error ? error.message : "Không thể đăng xuất. Vui lòng thử lại.");
+				return;
+			} finally {
+				setIsSigningOut(false);
+			}
+		}
 		clearAuthUser();
 		setAuthUser(null);
 		setIsSignOutOpen(false);
@@ -128,21 +144,22 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 							<Link className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-slate-50" to="/profile"><UserRound className="h-4 w-4 shrink-0 text-blue-600" /> Thông tin cá nhân</Link>
 							<Link className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-slate-50" to="/bookings"><CalendarDays className="h-4 w-4 shrink-0 text-blue-600" /> Đơn đặt dịch vụ</Link>
 							{authUser.role === "provider" && <Link className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-slate-50" to="/provider/bookings"><CalendarDays className="h-4 w-4 shrink-0 text-blue-600" /> Đơn của nhà cung cấp</Link>}
+							{authUser.role === "admin" && <Link className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-slate-50" to="/admin/providers"><UserRound className="h-4 w-4 shrink-0 text-blue-600" /> Quản lý nhà cung cấp</Link>}
 							<button className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50" onClick={handleSignOut} type="button"><LogOut className="h-4 w-4 shrink-0" /> Đăng xuất</button>
 						</div>}
 					</div> : <>
-						<Link className="hidden lg:block" to="/providers">Trở thành nhà cung cấp</Link>
+						<Link className="hidden lg:block rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700" to="/register/provider">Trở thành nhà cung cấp</Link>
 						<Link to="/login">Đăng nhập</Link>
-						<Link className="rounded-lg bg-blue-600 px-4 py-2 text-white" to="/register">Đăng ký</Link>
+						<Link className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700" to="/register">Đăng ký</Link>
 					</>}
 				</nav>
 			</div>
 			<div className="relative flex items-center gap-2 border-t border-slate-100 px-5 py-2 text-sm sm:hidden">
 				<button aria-expanded={isLocationOpen} aria-haspopup="listbox" className="flex items-center gap-2 font-bold text-slate-700" onClick={() => setIsLocationOpen((isOpen) => !isOpen)} type="button"><MapPin className="h-4 w-4 text-pink-500" />{selectedLocation}<ChevronDown className="h-3 w-3 text-slate-400" /></button>
 				{isLocationOpen && <div className="absolute left-5 top-10 z-30 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="Chọn địa điểm">{locations.map((location) => <button aria-selected={selectedLocation === location} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${selectedLocation === location ? "font-bold text-blue-600" : "text-slate-700"}`} key={location} onClick={() => handleLocationSelect(location)} role="option" type="button">{location}</button>)}</div>}
-				{authUser ? <div className="ml-auto flex items-center gap-3"><Link className="font-semibold text-blue-600" to="/profile">{authUser.name}</Link>{authUser.role === "provider" && <Link className="text-xs font-semibold text-slate-600" to="/provider/bookings">Đơn dịch vụ</Link>}</div> : <div className="ml-auto flex items-center gap-3">
+				{authUser ? <div className="ml-auto flex items-center gap-3"><Link className="font-semibold text-blue-600" to="/profile">{authUser.name}</Link>{authUser.role === "provider" && <Link className="text-xs font-semibold text-slate-600" to="/provider/bookings">Đơn dịch vụ</Link>}{authUser.role === "admin" && <Link className="text-xs font-semibold text-slate-600" to="/admin/providers">Quản trị</Link>}</div> : <div className="ml-auto flex items-center gap-3">
 					<Link className="font-semibold text-blue-600" to="/login">Đăng nhập</Link>
-					<Link className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white" to="/register">Đăng ký</Link>
+					<Link className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700" to="/register">Đăng ký</Link>
 				</div>}
 			</div>
 			{showSecondaryNav && <div className="hidden border-t border-slate-100 sm:block">
@@ -161,7 +178,7 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 					<button className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white" type="submit">Tìm</button>
 				</form>
 			)}
-			{isSignOutOpen && <SignOutDialog onCancel={() => setIsSignOutOpen(false)} onConfirm={confirmSignOut} />}
+			{isSignOutOpen && <SignOutDialog error={signOutError} isSubmitting={isSigningOut} onCancel={() => setIsSignOutOpen(false)} onConfirm={() => void confirmSignOut()} />}
 		</header>
 	);
 }

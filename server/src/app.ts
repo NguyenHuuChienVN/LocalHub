@@ -3,7 +3,9 @@ import express from "express";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 import authRoutes from "./routes/auth.routes";
+import adminRoutes from "./routes/admin.routes.ts";
 import { customerBookingRoutes, providerBookingRoutes } from "./routes/booking.routes.ts";
+import providerRoutes from "./routes/providers.routes.ts";
 import userRoutes from "./routes/user.routes.ts";
 
 import { pool as db } from "./config/db";
@@ -48,6 +50,8 @@ app.use(cacheResponse({ ttlSeconds: 180 }));
 
 app.use("/api/users", userRoutes);
 app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/providers", authLimiter, providerRoutes);
 app.use("/api/bookings", customerBookingRoutes);
 app.use("/api/provider/bookings", providerBookingRoutes);
 

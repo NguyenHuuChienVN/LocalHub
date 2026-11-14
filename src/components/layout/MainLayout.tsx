@@ -4,7 +4,7 @@ import Header from "./Header";
 
 export default function MainLayout() {
 	const { pathname } = useLocation();
-	const isAuthPage = pathname === "/login" || pathname === "/register";
+	const isAuthPage = pathname === "/login" || pathname === "/register" || pathname === "/register/provider";
 
 	return (
 		<div className="min-h-screen bg-slate-50 text-slate-900">

@@ -143,7 +143,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         }
 
         const result = await db.query(
-            `SELECT id, full_name, email, password_hash, phone, avatar_url, date_of_birth, gender, city, district, address_line, bio, role, status
+            `SELECT id, full_name, email, password_hash, phone, avatar_url, date_of_birth, gender, city, district, address_line, bio, role, status, token_version
             FROM users
             WHERE ${isEmail ? "email" : "phone"} = $1
             LIMIT 2`,
@@ -183,10 +183,15 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             throw new Error("Biến môi trường JWT_SECRET chưa được thiết lập");
         }
         clearSuccessfulAttempt(req, normalizedIdentifier);
-        const token = jwt.sign({sub: user.id, role:user.role}, secrt, {
+        const token = jwt.sign({
+            sub: user.id,
+            role: user.role,
+            tokenVersion: user.token_version,
+            serverInstanceId,
+        }, secrt, {
             expiresIn: (process.env.JWT_EXPIRES_IN || "7d") as SignOptions["expiresIn"],
         });
-        const { password_hash, ...userWithoutPassword } = user;
+        const { password_hash: _passwordHash, token_version: _tokenVersion, ...userWithoutPassword } = user;
         res.json({
             success: true,
             message: "Đăng nhập thành công",
@@ -202,6 +207,26 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             success: false,
             message: "Lỗi máy chủ, vui lòng thử lại sau",
         });
+    }
+};
+
+export const logout = async (_req: Request, res: Response): Promise<void> => {
+    try {
+        const result = await db.query(
+            `UPDATE users
+             SET token_version = token_version + 1, updated_at = now()
+             WHERE id = $1 AND status = 'active' AND token_version = $2
+             RETURNING id`,
+            [res.locals.user.id, res.locals.user.tokenVersion],
+        );
+        if (result.rows.length === 0) {
+            res.status(401).json({ success: false, message: "Phiên đăng nhập đã hết hạn" });
+            return;
+        }
+        res.json({ success: true, message: "Đăng xuất thành công" });
+    } catch (error: unknown) {
+        console.error("Lỗi khi đăng xuất:", error);
+        res.status(500).json({ success: false, message: "Không thể đăng xuất. Vui lòng thử lại" });
     }
 };
 
@@ -495,12 +520,33 @@ export const changePassword = async (req: Request, res: Response): Promise<void>
         }
 
         const newHash = await bcrypt.hash(newPassword, 10);
-        await db.query(
-            "UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2",
-            [newHash, userId]
+        const updated = await db.query(
+            `UPDATE users
+             SET password_hash = $1, token_version = token_version + 1, updated_at = now()
+             WHERE id = $2 AND status = 'active' AND token_version = $3
+             RETURNING token_version`,
+            [newHash, userId, res.locals.user.tokenVersion],
         );
+        if (updated.rows.length === 0) {
+            res.status(401).json({ success: false, message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại" });
+            return;
+        }
 
-        res.json({ success: true, message: "Đổi mật khẩu thành công" });
+        const secret = process.env.JWT_SECRET;
+        if (!secret) {
+            throw new Error("Biến môi trường JWT_SECRET chưa được thiết lập");
+        }
+        const token = jwt.sign(
+            {
+                sub: userId,
+                role: res.locals.user.role,
+                tokenVersion: updated.rows[0].token_version,
+                serverInstanceId,
+            },
+            secret,
+            { expiresIn: (process.env.JWT_EXPIRES_IN || "7d") as SignOptions["expiresIn"] },
+        );
+        res.json({ success: true, message: "Đổi mật khẩu thành công", data: { token } });
     } catch (error: unknown) {
         console.error("Lỗi khi đổi mật khẩu:", error);
         res.status(500).json({ success: false, message: "Lỗi máy chủ, vui lòng thử lại sau" });

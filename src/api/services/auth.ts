@@ -86,6 +86,18 @@ export async function loginWithIdentifier(identifier: string, password: string):
 	};
 }
 
+export async function logoutFromServer(token: string): Promise<void> {
+	const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+		method: "POST",
+		headers: { Authorization: `Bearer ${token}` },
+	});
+	const result = await response.json().catch(() => null) as { success?: boolean; message?: string } | null;
+
+	if (!response.ok || !result?.success) {
+		throw new Error(result?.message || "Không thể đăng xuất. Vui lòng thử lại.");
+	}
+}
+
 export async function registerWithEmail(fullName: string, email: string, password: string, phone?: string): Promise<void> {
 	const response = await fetch(`${API_BASE_URL}/auth/register`, {
 		method: "POST",
