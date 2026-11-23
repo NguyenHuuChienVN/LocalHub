@@ -1,10 +1,9 @@
-import { ArrowLeft, CheckCircle2, Clock3, MapPin, MessageCircle, RotateCcw, Send, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, MapPin, MessageCircle, RotateCcw, ShieldCheck, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { getPublicServiceReviews, getPublicServices } from "../../../api/services/providers";
 import { getAuthUser } from "../../../features/auth/authStorage";
-import { popularServices } from "../../../features/services/mocks";
-import { addServiceReview, getServiceReviews } from "../../../features/services/serviceReviewStorage";
-import type { ServiceReview } from "../../../features/services/types";
+import type { Service, ServiceReview } from "../../../features/services/types";
 
 function formatPrice(price: number) {
 	return `${new Intl.NumberFormat("vi-VN").format(price)}đ`;
@@ -12,74 +11,73 @@ function formatPrice(price: number) {
 
 export default function ServiceDetailPage() {
 	const { serviceId } = useParams();
-	const service = popularServices.find((item) => item.id === serviceId);
 	const bookingPath = `/bookings/new?serviceId=${serviceId}`;
+	const [service, setService] = useState<Service | null>(null);
+	const [isLoadingService, setIsLoadingService] = useState(true);
 	const [activeImageIndex, setActiveImageIndex] = useState(0);
 	const [communityReviews, setCommunityReviews] = useState<ServiceReview[]>([]);
-	const [rating, setRating] = useState("5");
-	const [comment, setComment] = useState("");
-	const [reviewError, setReviewError] = useState("");
-	const [reviewNotice, setReviewNotice] = useState("");
 
 	useEffect(() => {
-		setCommunityReviews(serviceId ? getServiceReviews(serviceId) : []);
+		let isMounted = true;
+		setIsLoadingService(true);
+		void getPublicServices()
+			.then((rows) => {
+				if (!isMounted) return;
+				const found = rows.find((row) => row.id === serviceId);
+				setService(found ? {
+					id: found.id,
+					name: found.name,
+					provider: found.provider,
+					category: found.category,
+					price: found.price,
+					distance: 0,
+					rating: found.rating ?? 0,
+					reviewCount: found.reviewCount ?? 0,
+					image: "/bg-dichvu.jpg",
+					description: found.description ?? undefined,
+					images: ["/bg-dichvu.jpg"],
+				} : null);
+			})
+			.catch(() => {
+				if (isMounted) setService(null);
+			})
+			.finally(() => {
+				if (isMounted) setIsLoadingService(false);
+			});
+		return () => { isMounted = false; };
+	}, [serviceId]);
+
+	useEffect(() => {
+		let isMounted = true;
 		setActiveImageIndex(0);
-		setReviewError("");
-		setReviewNotice("");
+		setCommunityReviews([]);
+		if (serviceId) {
+			void getPublicServiceReviews(serviceId)
+				.then((rows) => {
+					if (isMounted) setCommunityReviews(rows.map((row) => ({
+						name: row.name,
+						rating: row.rating,
+						comment: row.comment,
+						createdAt: row.createdAt,
+					})));
+				})
+				.catch(() => {});
+		}
+		return () => { isMounted = false; };
 	}, [serviceId]);
 
 	if (!service) {
-		return <div className="mx-auto max-w-xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Không tìm thấy dịch vụ</h1><Link className="mt-5 inline-block font-bold text-blue-600" to="/services">Quay lại danh sách</Link></div>;
+		return <div className="mx-auto max-w-xl px-4 py-20 text-center"><h1 className="text-2xl font-black">{isLoadingService ? "Đang tải dịch vụ..." : "Không tìm thấy dịch vụ"}</h1><Link className="mt-5 inline-block font-bold text-blue-600" to="/services">Quay lại danh sách</Link></div>;
 	}
 
 	const images = service.images && service.images.length > 0 ? service.images : [service.image];
 	const activeImage = images[activeImageIndex] ?? images[0];
-	const reviews = [...communityReviews, ...(service.reviews ?? [])];
-	const authUser = getAuthUser();
-	const hasReviewed = communityReviews.some((review) => review.email?.toLowerCase() === authUser?.email.toLowerCase());
-	const totalReviewCount = service.reviewCount + communityReviews.length;
-	const averageRating = (
-		(service.rating * service.reviewCount + communityReviews.reduce((total, review) => total + review.rating, 0))
-		/ Math.max(totalReviewCount, 1)
-	).toFixed(1);
+	const reviews = communityReviews;
+	const totalReviewCount = communityReviews.length;
+	const averageRating = totalReviewCount > 0
+		? (communityReviews.reduce((total, review) => total + review.rating, 0) / totalReviewCount).toFixed(1)
+		: "Chưa có";
 	const description = service.description ?? `${service.name} do ${service.provider} cung cấp. Nhà cung cấp sẽ kiểm tra nhu cầu thực tế, tư vấn phương án phù hợp và báo rõ chi phí trước khi thực hiện.`;
-	const providerSubtitle = service.providerYearsActive
-		? `Hoạt động ${service.providerYearsActive} năm · ${service.providerCompletedJobs ?? 0} đơn`
-		: "Nhà cung cấp địa phương";
-
-	function submitReview(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setReviewError("");
-		setReviewNotice("");
-		if (!service) return;
-		if (!authUser) {
-			setReviewError("Vui lòng đăng nhập để gửi đánh giá.");
-			return;
-		}
-		if (comment.trim().length < 3) {
-			setReviewError("Bình luận cần có ít nhất 3 ký tự.");
-			return;
-		}
-
-		try {
-			const saved = addServiceReview(service.id, {
-				name: authUser.name,
-				email: authUser.email,
-				rating: Number(rating),
-				comment: comment.trim(),
-			});
-			if (!saved) {
-				setReviewNotice("Bạn đã gửi đánh giá cho dịch vụ này.");
-				return;
-			}
-			setCommunityReviews(getServiceReviews(service.id));
-			setComment("");
-			setRating("5");
-			setReviewNotice("Cảm ơn bạn đã chia sẻ trải nghiệm!");
-		} catch {
-			setReviewError("Không thể lưu đánh giá lúc này. Vui lòng thử lại.");
-		}
-	}
 
 	return (
 		<div className="min-h-screen bg-slate-50 px-4 py-6 pb-24 sm:px-8 lg:px-12 lg:py-8 lg:pb-8">
@@ -135,41 +133,9 @@ export default function ServiceDetailPage() {
 								<h2 className="text-lg font-black text-slate-900">Đánh giá và bình luận ({totalReviewCount})</h2>
 								<div className="flex items-center gap-1.5 text-sm"><Star className="h-4 w-4 fill-amber-400 text-amber-400" /><strong className="text-slate-900">{averageRating}</strong><span className="text-slate-500">/ 5</span></div>
 							</div>
-							{authUser ? hasReviewed ? (
-								<p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Bạn đã gửi đánh giá cho dịch vụ này.</p>
-							) : (
-								<form className="mt-4 border-t border-slate-100 pt-4" onSubmit={submitReview}>
-									<h3 className="text-sm font-bold text-slate-900">Chia sẻ trải nghiệm của bạn</h3>
-									<p className="mt-3 text-sm text-slate-600">Bạn đánh giá dịch vụ này như thế nào?</p>
-									<div aria-label="Chọn số sao đánh giá" className="mt-2 flex items-center gap-1.5">
-										{[1, 2, 3, 4, 5].map((value) => (
-											<button
-												aria-label={`${value} sao`}
-												aria-pressed={Number(rating) === value}
-												className="rounded-sm text-amber-500 transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-												key={value}
-												onClick={() => setRating(String(value))}
-												type="button"
-											>
-												<Star className={`h-6 w-6 ${value <= Number(rating) ? "fill-amber-400 text-amber-500" : "text-slate-300"}`} />
-											</button>
-										))}
-										<strong className="ml-1 text-sm text-slate-800">{rating}/5 sao</strong>
-									</div>
-									<label className="sr-only" htmlFor="review-comment">Bình luận</label>
-									<textarea className="mt-3 min-h-[106px] w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100" id="review-comment" maxLength={1000} minLength={3} onChange={(event) => setComment(event.target.value)} placeholder="Hãy chia sẻ chất lượng dịch vụ, thái độ phục vụ..." required value={comment} />
-									<div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-										<span className="text-xs text-slate-500">{comment.length}/1000 ký tự</span>
-										<button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600" type="submit"><Send className="h-4 w-4" /> Gửi đánh giá</button>
-									</div>
-								</form>
-							) : (
-								<p className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">Đăng nhập để đánh giá và bình luận về dịch vụ này. <Link className="font-bold underline" state={{ from: `/services/${service.id}` }} to="/login">Đăng nhập</Link></p>
-							)}
-							{reviewError && <p className="mt-3 text-sm text-red-700" role="alert">{reviewError}</p>}
-							{reviewNotice && <p className="mt-3 text-sm text-emerald-700" role="status">{reviewNotice}</p>}
+							<p className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">Bạn chỉ có thể đánh giá sau khi đơn dịch vụ được nhà cung cấp hoàn thành. Mở phần <Link className="font-bold underline" to="/bookings">Đơn đặt dịch vụ</Link> để gửi đánh giá.</p>
 							<div className="mt-3 divide-y divide-slate-100">
-								{reviews.map((review, index) => <article className="flex gap-3 py-3 last:pb-0" key={`${review.email ?? "sample"}-${review.createdAt ?? review.name}-${index}`}>
+								{reviews.map((review, index) => <article className="flex gap-3 py-3 last:pb-0" key={`${review.createdAt ?? "review"}-${review.name}-${index}`}>
 									<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">{review.name.slice(0, 1)}</div>
 									<div className="min-w-0 flex-1">
 										<p className="text-sm font-bold text-slate-800">{review.name}<span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-amber-600"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />{review.rating}</span></p>
@@ -199,7 +165,7 @@ export default function ServiceDetailPage() {
 						<section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
 							<div className="flex items-center gap-3">
 								<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-black text-blue-700">{service.provider.slice(0, 1)}</div>
-								<div className="min-w-0"><h2 className="truncate text-sm font-bold text-slate-900">{service.provider}</h2><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" /> {providerSubtitle}</p></div>
+								<div className="min-w-0"><h2 className="truncate text-sm font-bold text-slate-900">{service.provider}</h2><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" /> Nhà cung cấp địa phương</p></div>
 							</div>
 							<Link className="mt-3 flex min-h-9 items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" to="/providers">Xem trang nhà cung cấp</Link>
 						</section>

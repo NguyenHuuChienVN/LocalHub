@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { db } from "../config/db.ts";
-import { bookingServices } from "../config/bookingServices.ts";
+import { isValidUUID } from "../utils/validation.ts";
 
 type BookingRow = {
     id: string;
@@ -88,7 +88,7 @@ export async function createBooking(req: Request, res: Response): Promise<void> 
     const { serviceId, date, time, location, notes } = req.body ?? {};
     if (
         typeof serviceId !== "string" ||
-        !/^[a-z0-9-]{1,80}$/.test(serviceId) ||
+        !isValidUUID(serviceId) ||
         typeof date !== "string" ||
         !isValidDate(date) ||
         typeof time !== "string" ||
@@ -103,33 +103,55 @@ export async function createBooking(req: Request, res: Response): Promise<void> 
         return;
     }
 
-    const service = bookingServices[serviceId];
-    if (!service) {
-        res.status(404).json({ success: false, message: "Dịch vụ không tồn tại" });
-        return;
-    }
-
     try {
+        const serviceResult = await db.query<{
+            id: string;
+            name: string;
+            price: string;
+            durationMinutes: number;
+            providerId: string;
+            providerName: string;
+        }>(
+            `SELECT service.id::text AS id, service.name, service.price::text AS price,
+                    service.duration_minutes AS "durationMinutes",
+                    account.id::text AS "providerId", provider.name AS "providerName"
+             FROM services AS service
+             JOIN providers AS provider ON provider.id = service.provider_id
+             JOIN users AS account ON account.id = provider.user_id
+             WHERE service.id = $1
+               AND service.status = 'active'
+               AND provider.status = 'active'
+               AND account.role = 'provider' AND account.status = 'active'`,
+            [serviceId],
+        );
+        if (!serviceResult.rowCount) {
+            res.status(404).json({ success: false, message: "Dịch vụ không tồn tại hoặc chưa được kích hoạt" });
+            return;
+        }
+        const service = serviceResult.rows[0];
         const result = await db.query<BookingRow>(
             `INSERT INTO service_bookings (
                 customer_uuid, provider_uuid, service_key, service_name, provider_name,
                 booking_date, start_time, end_time, location, customer_note, total_price
             )
             VALUES (
-                $1, NULL, $2, $3, $4, $5::date, $6::time, $6::time + interval '1 hour',
-                $7, $8, $9
+                $1, $2, $3, $4, $5, $6::date, $7::time,
+                $7::time + ($8 * interval '1 minute'),
+                $9, $10, $11
             )
             RETURNING ${bookingFields}`,
             [
                 res.locals.user.id,
-                serviceId,
+                service.providerId,
+                service.id,
                 service.name,
-                "Chưa phân công",
+                service.providerName,
                 date,
                 time,
+                service.durationMinutes,
                 location.trim(),
                 typeof notes === "string" ? notes.trim() || null : null,
-                service.price,
+                Number(service.price),
             ],
         );
 

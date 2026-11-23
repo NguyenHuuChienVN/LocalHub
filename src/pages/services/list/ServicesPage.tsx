@@ -2,7 +2,9 @@ import { Filter, MapPin, RotateCcw, Search, SlidersHorizontal } from "lucide-rea
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import ServiceCard from "../../../features/services/components/ServiceCard";
-import { popularServices, serviceCategories } from "../../../features/services/mocks";
+import { getPublicServices } from "../../../api/services/providers";
+import type { Service } from "../../../features/services/types";
+import { serviceCategories } from "../../../features/services/mocks";
 import CategorySection from "../../home/components/CategorySection";
 
 const priceOptions = [
@@ -26,15 +28,48 @@ export default function ServicesPage() {
 	const [price, setPrice] = useState("all");
 	const [distance, setDistance] = useState("all");
 	const [sort, setSort] = useState("popular");
+	const [services, setServices] = useState<Service[]>([]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [loadError, setLoadError] = useState("");
 
 	useEffect(() => {
 		setQuery(searchParams.get("q") ?? "");
 		setCategory(searchParams.get("category") ?? "all");
 	}, [searchParams]);
 
+	useEffect(() => {
+		let isMounted = true;
+		setIsLoading(true);
+		setLoadError("");
+		void getPublicServices(searchParams.get("q") ?? "", searchParams.get("category") ?? "")
+			.then((rows) => {
+				if (!isMounted) return;
+				setServices(rows.map((row) => ({
+					id: row.id,
+					name: row.name,
+					provider: row.provider,
+					category: row.category,
+					price: row.price,
+					distance: 0,
+					rating: row.rating ?? 0,
+					reviewCount: row.reviewCount ?? 0,
+					image: "/bg-dichvu.jpg",
+					description: row.description ?? undefined,
+					images: ["/bg-dichvu.jpg"],
+				})));
+			})
+			.catch((error: unknown) => {
+				if (isMounted) setLoadError(error instanceof Error ? error.message : "Không thể tải dịch vụ.");
+			})
+			.finally(() => {
+				if (isMounted) setIsLoading(false);
+			});
+		return () => { isMounted = false; };
+	}, [searchParams]);
+
 	const filteredServices = useMemo(() => {
 		const normalizedQuery = query.trim().toLowerCase();
-		const result = popularServices.filter((service) => {
+		const result = services.filter((service) => {
 			const matchesQuery = !normalizedQuery || `${service.name} ${service.provider} ${service.category}`.toLowerCase().includes(normalizedQuery);
 			const matchesCategory = category === "all" || service.category.includes(category);
 			const matchesPrice = price === "all"
@@ -50,7 +85,7 @@ export default function ServicesPage() {
 			if (sort === "rating") return second.rating - first.rating || second.reviewCount - first.reviewCount;
 			return 0;
 		});
-	}, [category, distance, price, query, sort]);
+	}, [category, distance, price, query, services, sort]);
 
 	function applySearch(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -113,7 +148,7 @@ export default function ServicesPage() {
 						<p className="text-sm text-slate-500"><strong className="text-slate-900">{filteredServices.length}</strong> dịch vụ phù hợp</p>
 						<label className="flex items-center gap-2 text-sm text-slate-600"><SlidersHorizontal className="h-4 w-4" /><span className="sr-only">Sắp xếp</span><select className="rounded-lg border border-slate-200 bg-white px-3 py-2" value={sort} onChange={(event) => setSort(event.target.value)}><option value="popular">Mặc định</option><option value="rating">Đánh giá cao nhất</option><option value="price-asc">Giá thấp nhất</option><option value="price-desc">Giá cao nhất</option></select></label>
 					</div>
-					{filteredServices.length > 0 ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filteredServices.map((service) => <ServiceCard key={service.id} service={service} />)}</div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center"><h2 className="font-bold text-slate-900">Chưa tìm thấy dịch vụ</h2><p className="mt-2 text-sm text-slate-500">Thử đổi từ khóa hoặc bộ lọc để xem thêm kết quả.</p></div>}
+					{isLoading ? <p className="rounded-xl bg-white px-6 py-14 text-center text-sm text-slate-500">Đang tải dịch vụ...</p> : loadError ? <p className="rounded-xl bg-red-50 px-6 py-14 text-center text-sm text-red-700" role="alert">{loadError}</p> : filteredServices.length > 0 ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filteredServices.map((service) => <ServiceCard key={service.id} service={service} />)}</div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center"><h2 className="font-bold text-slate-900">Chưa tìm thấy dịch vụ</h2><p className="mt-2 text-sm text-slate-500">Thử đổi từ khóa hoặc bộ lọc để xem thêm kết quả.</p></div>}
 				</section>
 			</div>
 		</div>

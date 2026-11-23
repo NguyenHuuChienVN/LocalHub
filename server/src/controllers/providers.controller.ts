@@ -30,6 +30,182 @@ export async function getProviderRegistrationCategories(_req: Request, res: Resp
 	}
 }
 
+export async function getPublicCatalogStats(_req: Request, res: Response): Promise<void> {
+	try {
+		const result = await db.query(
+			`SELECT
+				(SELECT count(*)::int FROM providers WHERE status = 'active') AS "providerCount",
+				(SELECT count(*)::int FROM service_bookings WHERE status = 'completed') AS "completedBookingCount",
+				(SELECT count(*)::int FROM service_bookings WHERE review_rating IS NOT NULL) AS "reviewCount",
+				(SELECT COALESCE(AVG(review_rating), 0)::float FROM service_bookings WHERE review_rating IS NOT NULL) AS "averageRating"`,
+		);
+		res.setHeader("Cache-Control", "public, max-age=60");
+		res.json({ success: true, data: result.rows[0] });
+	} catch (error: unknown) {
+		console.error("Lỗi khi tải thống kê công khai:", error);
+		res.status(500).json({ success: false, message: "Không thể tải thống kê" });
+	}
+}
+
+export async function getPublicServices(req: Request, res: Response): Promise<void> {
+	const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+	const category = typeof req.query.category === "string" ? req.query.category.trim().slice(0, 100) : "";
+	try {
+		const result = await db.query(
+			`SELECT service.id::text AS id, service.name, service.description,
+			        service.price::text AS price, service.duration_minutes AS "durationMinutes",
+			        category.id AS "categoryId", category.name AS category,
+			        provider.id::text AS "providerId", provider.name AS provider,
+			        provider.address, provider.description AS "providerDescription",
+			        COALESCE(review_stats.rating, 0)::float AS rating,
+			        COALESCE(review_stats.count, 0)::int AS "reviewCount"
+			 FROM services AS service
+			 JOIN providers AS provider ON provider.id = service.provider_id
+			 JOIN users AS account ON account.id = provider.user_id
+			 JOIN categories AS category ON category.id = service.category_id
+			 LEFT JOIN (
+			     SELECT service_key,
+			            AVG(review_rating)::float AS rating,
+			            COUNT(*)::int AS count
+			     FROM service_bookings
+			     WHERE review_rating IS NOT NULL
+			     GROUP BY service_key
+			 ) AS review_stats ON review_stats.service_key = service.id::text
+			 WHERE service.status = 'active'
+			   AND provider.status = 'active'
+			   AND account.role = 'provider' AND account.status = 'active'
+			   AND ($1 = '' OR (
+			        service.name ILIKE '%' || $1 || '%' OR
+			        provider.name ILIKE '%' || $1 || '%' OR
+			        category.name ILIKE '%' || $1 || '%'
+			   ))
+			   AND ($2 = '' OR category.name = $2)
+			 ORDER BY service.created_at DESC, service.id`,
+			[query, category],
+		);
+		res.setHeader("Cache-Control", "public, max-age=60");
+		res.json({
+			success: true,
+			data: result.rows.map((row) => ({
+				...row,
+				price: Number(row.price),
+			})),
+		});
+	} catch (error: unknown) {
+		console.error("Lỗi khi tải dịch vụ công khai:", error);
+		res.status(500).json({ success: false, message: "Không thể tải danh sách dịch vụ" });
+	}
+}
+
+export async function getProviderCatalog(req: Request, res: Response): Promise<void> {
+	const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+	try {
+		const result = await db.query(
+			`SELECT provider.id::text AS id, provider.name, provider.description,
+			        provider.address, provider.phone,
+			        category.name AS category,
+			        count(service.id)::int AS "serviceCount"
+			 FROM providers AS provider
+			 JOIN users AS account ON account.id = provider.user_id
+			 JOIN categories AS category ON category.id = provider.category_id
+			 LEFT JOIN services AS service ON service.provider_id = provider.id
+			      AND service.status = 'active'
+			 WHERE provider.status = 'active'
+			   AND account.role = 'provider' AND account.status = 'active'
+			   AND ($1 = '' OR (
+			        provider.name ILIKE '%' || $1 || '%' OR
+			        category.name ILIKE '%' || $1 || '%' OR
+			        provider.address ILIKE '%' || $1 || '%'
+			   ))
+			 GROUP BY provider.id, provider.name, provider.description, provider.address,
+			          provider.phone, category.name
+			 ORDER BY provider.created_at DESC, provider.id`,
+			[query],
+		);
+		res.setHeader("Cache-Control", "public, max-age=60");
+		res.json({ success: true, data: result.rows });
+	} catch (error: unknown) {
+		console.error("Lỗi khi tải danh sách nhà cung cấp công khai:", error);
+		res.status(500).json({ success: false, message: "Không thể tải danh sách nhà cung cấp" });
+	}
+}
+
+export async function getPublicServiceReviews(req: Request, res: Response): Promise<void> {
+		const serviceId = req.params.serviceId;
+		if (typeof serviceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(serviceId)) {
+			res.status(400).json({ success: false, message: "Mã dịch vụ không hợp lệ" });
+			return;
+		}
+		try {
+			const result = await db.query(
+				`SELECT account.full_name AS name,
+				        booking.review_rating AS rating,
+				        booking.review_comment AS comment,
+				        booking.updated_at AS "createdAt"
+				 FROM service_bookings AS booking
+				 JOIN users AS account ON account.id = booking.customer_uuid
+				 WHERE booking.service_key = $1
+				   AND booking.review_rating IS NOT NULL
+				   AND booking.review_comment IS NOT NULL
+				 ORDER BY booking.updated_at DESC, booking.id DESC
+				 LIMIT 100`,
+				[serviceId],
+			);
+			res.setHeader("Cache-Control", "public, max-age=60");
+			res.json({ success: true, data: result.rows });
+		} catch (error: unknown) {
+			console.error("Lỗi khi tải đánh giá dịch vụ:", error);
+			res.status(500).json({ success: false, message: "Không thể tải đánh giá dịch vụ" });
+		}
+	}
+
+export async function getProviderDetail(req: Request, res: Response): Promise<void> {
+	const providerId = req.params.providerId;
+	if (typeof providerId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(providerId)) {
+		res.status(400).json({ success: false, message: "Mã nhà cung cấp không hợp lệ" });
+		return;
+	}
+	try {
+		const provider = await db.query(
+			`SELECT provider.id::text AS id, provider.name, provider.description,
+			        provider.address, provider.phone, provider.created_at AS "registeredAt",
+			        category.name AS category
+			 FROM providers AS provider
+			 JOIN users AS account ON account.id = provider.user_id
+			 JOIN categories AS category ON category.id = provider.category_id
+			 WHERE provider.id = $1 AND provider.status = 'active'
+			   AND account.role = 'provider' AND account.status = 'active'`,
+			[providerId],
+		);
+		if (!provider.rowCount) {
+			res.status(404).json({ success: false, message: "Không tìm thấy nhà cung cấp" });
+			return;
+		}
+		const services = await db.query(
+			`SELECT service.id::text AS id, service.name, service.description,
+			        service.price::text AS price, service.duration_minutes AS "durationMinutes",
+			        category.name AS category
+			 FROM services AS service
+			 JOIN categories AS category ON category.id = service.category_id
+			 WHERE service.provider_id = $1 AND service.status = 'active'
+			 ORDER BY service.created_at DESC, service.id`,
+			[providerId],
+		);
+		res.setHeader("Cache-Control", "public, max-age=60");
+		res.json({
+			success: true,
+			data: {
+				...provider.rows[0],
+				registeredAt: provider.rows[0].registeredAt,
+				services: services.rows.map((row) => ({ ...row, price: Number(row.price) })),
+			},
+		});
+	} catch (error: unknown) {
+		console.error("Lỗi khi tải hồ sơ nhà cung cấp công khai:", error);
+		res.status(500).json({ success: false, message: "Không thể tải hồ sơ nhà cung cấp" });
+	}
+}
+
 export async function registerProvider(req: Request, res: Response): Promise<void> {
 	const {
 		fullName,

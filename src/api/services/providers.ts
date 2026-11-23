@@ -18,6 +18,51 @@ export type ProviderRegistrationInput = {
 	durationMinutes: number;
 };
 
+export type PublicProvider = {
+	id: string;
+	name: string;
+	description: string | null;
+	address: string | null;
+	phone: string | null;
+	category: string;
+	serviceCount: number;
+};
+
+export type PublicProviderDetail = PublicProvider & {
+	registeredAt: string;
+	services: PublicService[];
+};
+
+export type PublicService = {
+	id: string;
+	name: string;
+	description: string | null;
+	price: number;
+	durationMinutes: number;
+	categoryId?: number;
+	category: string;
+	providerId: string;
+	provider: string;
+	address?: string | null;
+	providerDescription?: string | null;
+	rating?: number;
+	reviewCount?: number;
+};
+
+export type PublicServiceReview = {
+	name: string;
+	rating: number;
+	comment: string;
+	createdAt?: string;
+};
+
+export type PublicCatalogStats = {
+	providerCount: number;
+	completedBookingCount: number;
+	reviewCount: number;
+	averageRating: number;
+};
+
 type ApiResponse<T> = {
 	success: boolean;
 	message?: string;
@@ -50,4 +95,31 @@ export function registerProvider(input: ProviderRegistrationInput): Promise<void
 		method: "POST",
 		body: JSON.stringify(input),
 	});
+}
+
+export function getPublicProviders(query = ""): Promise<PublicProvider[]> {
+	const params = new URLSearchParams();
+	if (query.trim()) params.set("q", query.trim());
+	const suffix = params.size > 0 ? `?${params.toString()}` : "";
+	return providerRequest(`/providers/catalog${suffix}`);
+}
+
+export function getPublicProvider(providerId: string): Promise<PublicProviderDetail> {
+	return providerRequest(`/providers/catalog/${encodeURIComponent(providerId)}`);
+}
+
+export function getPublicServices(query = "", category = ""): Promise<PublicService[]> {
+	const params = new URLSearchParams();
+	if (query.trim()) params.set("q", query.trim());
+	if (category && category !== "all") params.set("category", category);
+	const suffix = params.size > 0 ? `?${params.toString()}` : "";
+	return providerRequest(`/providers/catalog/services${suffix}`);
+}
+
+export function getPublicServiceReviews(serviceId: string): Promise<PublicServiceReview[]> {
+	return providerRequest(`/providers/catalog/services/${encodeURIComponent(serviceId)}/reviews`);
+}
+
+export function getPublicCatalogStats(): Promise<PublicCatalogStats> {
+	return providerRequest("/providers/catalog/stats");
 }

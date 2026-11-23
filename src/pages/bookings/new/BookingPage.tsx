@@ -1,9 +1,9 @@
 import { CalendarDays, CheckCircle2, Clock3, MapPin } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { createBooking } from "../../../api/services/bookings";
 import { getAuthUser } from "../../../features/auth/authStorage";
-import { popularServices } from "../../../features/services/mocks";
+import { getPublicServices, type PublicService } from "../../../api/services/providers";
 
 const bookingTimeSlots = Array.from({ length: 92 }, (_, index) => {
 	const minutes = index * 15;
@@ -32,10 +32,35 @@ function parseDate(value: string): string | null {
 export default function BookingPage() {
 	const [searchParams] = useSearchParams();
 	const navigate = useNavigate();
-	const service = popularServices.find((item) => item.id === searchParams.get("serviceId"));
+	const [service, setService] = useState<PublicService | null>(null);
+	const [isLoadingService, setIsLoadingService] = useState(true);
+	const [serviceError, setServiceError] = useState("");
 	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState("");
+
+	useEffect(() => {
+		let isMounted = true;
+		const serviceId = searchParams.get("serviceId");
+		if (!serviceId) {
+			setIsLoadingService(false);
+			setServiceError("Thiếu mã dịch vụ.");
+			return;
+		}
+		setIsLoadingService(true);
+		setServiceError("");
+		void getPublicServices()
+			.then((rows) => {
+				if (isMounted) setService(rows.find((item) => item.id === serviceId) ?? null);
+			})
+			.catch((error: unknown) => {
+				if (isMounted) setServiceError(error instanceof Error ? error.message : "Không thể tải dịch vụ.");
+			})
+			.finally(() => {
+				if (isMounted) setIsLoadingService(false);
+			});
+		return () => { isMounted = false; };
+	}, [searchParams]);
 
 	async function submitBooking(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -76,7 +101,7 @@ export default function BookingPage() {
 	}
 
 	if (!service) {
-		return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="text-2xl font-black text-slate-950">Không tìm thấy dịch vụ</h1><Link className="mt-5 inline-block font-bold text-blue-600" to="/services">Quay lại danh sách</Link></div>;
+		return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="text-2xl font-black text-slate-950">{isLoadingService ? "Đang tải dịch vụ..." : "Không tìm thấy dịch vụ"}</h1>{serviceError && <p className="mt-2 text-sm text-red-700">{serviceError}</p>}<Link className="mt-5 inline-block font-bold text-blue-600" to="/services">Quay lại danh sách</Link></div>;
 	}
 
 	if (isSubmitted) {

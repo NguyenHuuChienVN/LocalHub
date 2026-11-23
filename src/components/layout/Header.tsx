@@ -26,6 +26,8 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 	const [authUser, setAuthUser] = useState<AuthUser | null>(() => getAuthUser());
 	const avatar = useProfileAvatar(authUser?.avatarUrl, authUser?.token);
 	const isActive = (href: string) => href === "/" ? pathname === href : pathname.startsWith(href);
+	const showProviderRegistrationLink = pathname !== "/register/provider" &&
+		(!authUser || (authUser.role !== "provider" && authUser.role !== "admin"));
 	const locations = [
         "Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Hải Phòng",
         "Cần Thơ", "Nha Trang", "Huế", "Vũng Tàu", "Bình Dương"];
@@ -133,6 +135,7 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 					<button className="ml-2 hidden h-10 shrink-0 whitespace-nowrap rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white md:block" type="submit">Tìm kiếm</button>
 				</form>
 				<nav className="ml-auto hidden items-center gap-4 text-sm font-semibold text-slate-700 sm:flex">
+					{showProviderRegistrationLink && <Link className="hidden rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700 lg:block" to="/register/provider">Trở thành nhà cung cấp</Link>}
 					{authUser ? <div className="relative">
 						<button aria-expanded={isAccountOpen} className="flex h-11 w-52 items-center gap-2 rounded-lg border border-slate-200 px-2.5" onClick={() => setIsAccountOpen((isOpen) => !isOpen)} type="button">
 							{avatar.src
@@ -148,7 +151,6 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 							<button className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50" onClick={handleSignOut} type="button"><LogOut className="h-4 w-4 shrink-0" /> Đăng xuất</button>
 						</div>}
 					</div> : <>
-						<Link className="hidden lg:block rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700" to="/register/provider">Trở thành nhà cung cấp</Link>
 						<Link to="/login">Đăng nhập</Link>
 						<Link className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700" to="/register">Đăng ký</Link>
 					</>}
@@ -162,6 +164,9 @@ export default function Header({ showSecondaryNav = true }: HeaderProps) {
 					<Link className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700" to="/register">Đăng ký</Link>
 				</div>}
 			</div>
+			{showProviderRegistrationLink && <div className="border-t border-slate-100 px-5 py-2 sm:hidden">
+				<Link className="flex min-h-10 items-center justify-center rounded-lg bg-gray-600 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-700" to="/register/provider">Trở thành nhà cung cấp</Link>
+			</div>}
 			{showSecondaryNav && <div className="hidden border-t border-slate-100 sm:block">
 				<nav className="mx-10 flex items-center justify-center gap-7 py-3 text-sm text-slate-600 max-sm:mx-4 max-sm:gap-2 max-sm:overflow-hidden max-sm:py-2">
 					<Link className={`${isActive("/") ? "bg-blue-600 font-semibold text-white sm:border-b-2 sm:border-blue-600 sm:bg-transparent sm:text-blue-700" : "text-slate-600 hover:text-blue-700"} rounded-full px-4 py-2 transition-all duration-200 ease-out sm:rounded-none sm:px-0 sm:py-0`} to="/">Trang chủ</Link>

@@ -45,7 +45,7 @@ Trên database đã có bảng `users` và `service_bookings`, mở lần lượ
 
 Migration `001` thêm thông tin hồ sơ; migration `002` thêm cột BYTEA để lưu ảnh đại diện trong PostgreSQL và xóa liên kết tới ảnh cũ trong `uploads/avatars`. Khi bật `DB_SSL=true`, client xác thực chứng chỉ TLS PostgreSQL bằng trust store hệ thống; nếu nhà cung cấp dùng CA riêng, cấu hình PEM tại `DB_SSL_CA` (dùng `\n` cho ký tự xuống dòng). Thông tin tên dịch vụ/nhà cung cấp và giá tham khảo hiện được xác định ở server trong `server/src/config/bookingServices.ts`; API không nhận giá do trình duyệt gửi. Dữ liệu dịch vụ và nhà cung cấp trên giao diện vẫn là dữ liệu mẫu, chưa được nối với các bảng `services` và `providers`.
 
-Người muốn cung cấp dịch vụ đăng ký riêng tại `/register/provider`; không cần tạo tài khoản khách hàng trước. Hồ sơ và dịch vụ đầu tiên được lưu ở trạng thái chờ, tài khoản chưa thể đăng nhập cho tới khi admin duyệt. Chỉ tài khoản có `role = 'provider'` đang hoạt động mới được gọi API nhà cung cấp. Dữ liệu dịch vụ/nhà cung cấp trên giao diện khách hàng vẫn là dữ liệu mẫu, chưa được nối với các bảng `services` và `providers`.
+Người muốn cung cấp dịch vụ đăng ký riêng tại `/register/provider`; không cần tạo tài khoản khách hàng trước. Hồ sơ và dịch vụ đầu tiên được lưu ở trạng thái chờ, tài khoản chưa thể đăng nhập cho tới khi admin duyệt. Chỉ tài khoản có `role = 'provider'` đang hoạt động mới được gọi API nhà cung cấp. Danh sách dịch vụ và nhà cung cấp công khai được đọc trực tiếp từ `services` và `providers`; chỉ provider/dịch vụ `active` được hiển thị.
 
 ## Quản trị provider và dịch vụ
 
@@ -91,6 +91,9 @@ Trạng thái đăng nhập được kiểm tra với phiên khởi động củ
 | `POST` | `/api/auth/logout` | Thu hồi các JWT hiện có của tài khoản (JWT) |
 | `GET` | `/api/providers/categories` | Danh mục cho biểu mẫu đăng ký provider |
 | `POST` | `/api/providers/register` | Tạo tài khoản provider và gửi hồ sơ chờ duyệt |
+| `GET` | `/api/providers/catalog` | Danh sách nhà cung cấp đã kích hoạt |
+| `GET` | `/api/providers/catalog/services` | Danh sách dịch vụ đang hoạt động |
+| `GET` | `/api/providers/catalog/:providerId` | Hồ sơ provider và dịch vụ đang hoạt động |
 | `GET` | `/api/admin/categories` | Danh mục dành cho biểu mẫu quản trị (JWT admin) |
 | `GET` | `/api/admin/provider-applications` | Danh sách hồ sơ provider chờ duyệt (JWT admin) |
 | `GET` | `/api/admin/providers` | Liệt kê provider hiện có (JWT admin) |
@@ -105,7 +108,7 @@ Trạng thái đăng nhập được kiểm tra với phiên khởi động củ
 | `POST` | `/api/bookings/:bookingId/review` | Đánh giá đơn đã hoàn thành (JWT) |
 | `GET` / `PATCH` | `/api/provider/bookings` / `:bookingId/status` | Xem đơn được giao / cập nhật trạng thái (JWT nhà cung cấp) |
 
-Đăng xuất và đổi mật khẩu tăng `token_version` trong database, khiến mọi JWT cũ bị từ chối; sau khi đổi mật khẩu, phiên hiện tại nhận một JWT mới. Giá đơn được tra từ danh sách dịch vụ phía server, không tin giá do trình duyệt gửi. Đơn mới được ghi vào `service_bookings` với nhà cung cấp chưa phân công; đơn cũ trong bảng vẫn được giữ nguyên. Cần tích hợp bảng nhà cung cấp trước khi đơn mới có thể xuất hiện trong dashboard nhà cung cấp.
+Đăng xuất và đổi mật khẩu tăng `token_version` trong database, khiến mọi JWT cũ bị từ chối; sau khi đổi mật khẩu, phiên hiện tại nhận một JWT mới. Giá và provider của đơn được tra từ `services/providers` phía server, không tin dữ liệu do trình duyệt gửi. Chỉ provider/dịch vụ đang hoạt động xuất hiện công khai hoặc nhận đơn. Đánh giá chỉ được lưu sau khi đơn thuộc khách hàng ở trạng thái `completed`.
 
 ## Kiểm tra frontend
 
@@ -113,3 +116,14 @@ Trạng thái đăng nhập được kiểm tra với phiên khởi động củ
 pnpm build
 pnpm lint
 ```
+
+## Kiểm tra backend/MVP
+
+Backend cần đang cấu hình PostgreSQL hợp lệ trước khi chạy integration test:
+
+```bash
+cd server
+pnpm test
+```
+
+Test tích hợp tạo tài khoản admin/provider/customer, tạo dịch vụ, duyệt provider, đặt lịch, hoàn thành đơn và gửi đánh giá bằng dữ liệu ngẫu nhiên; test tự dọn dữ liệu đã tạo trong transaction sau khi hoàn tất.

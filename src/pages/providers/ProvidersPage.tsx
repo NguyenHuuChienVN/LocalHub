@@ -1,15 +1,32 @@
 import { MapPin, Search, ShieldCheck, Star } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { virtualProviders } from "../../features/providers/mocks";
+import { getPublicProviders, type PublicProvider } from "../../api/services/providers";
 
 export default function ProvidersPage() {
 	const [query, setQuery] = useState("");
-	const normalizedQuery = query.trim().toLowerCase();
-	const providers = useMemo(
-		() => virtualProviders.filter((provider) => `${provider.name} ${provider.category} ${provider.location}`.toLowerCase().includes(normalizedQuery)),
-		[normalizedQuery],
-	);
+	const [providers, setProviders] = useState<PublicProvider[]>([]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [loadError, setLoadError] = useState("");
+
+	useEffect(() => {
+		let isMounted = true;
+		setIsLoading(true);
+		setLoadError("");
+		const timeout = window.setTimeout(() => {
+			void getPublicProviders(query)
+				.then((rows) => {
+					if (isMounted) setProviders(rows);
+				})
+				.catch((error: unknown) => {
+					if (isMounted) setLoadError(error instanceof Error ? error.message : "Không thể tải nhà cung cấp.");
+				})
+				.finally(() => {
+					if (isMounted) setIsLoading(false);
+				});
+		}, 250);
+		return () => { isMounted = false; window.clearTimeout(timeout); };
+	}, [query]);
 
 	return (
 		<div className="mx-10 py-8 max-sm:mx-4 max-sm:py-5">
@@ -28,20 +45,19 @@ export default function ProvidersPage() {
 				<p className="text-sm text-slate-500"><strong className="text-slate-900">{providers.length}</strong> nhà cung cấp phù hợp</p>
 			</div>
 
-			{providers.length > 0 ? <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+			{isLoading ? <p className="mt-4 rounded-xl bg-white px-6 py-14 text-center text-sm text-slate-500">Đang tải nhà cung cấp...</p> : loadError ? <p className="mt-4 rounded-xl bg-red-50 px-6 py-14 text-center text-sm text-red-700" role="alert">{loadError}</p> : providers.length > 0 ? <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
 				{providers.map((provider) => (
 						<Link aria-label={`Xem hồ sơ ${provider.name}`} className="group block overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md" key={provider.id} to={`/providers/${provider.id}`}>
-						<img className="h-40 w-full object-cover" src={provider.image} alt={provider.name} />
 						<div className="p-4">
 							<div className="flex items-start justify-between gap-2">
 									<h2 className="font-bold text-slate-900 group-hover:text-blue-700">{provider.name}</h2>
-								{provider.verified && <ShieldCheck className="h-5 w-5 shrink-0 text-blue-600" aria-label="Đã xác minh" />}
+								<ShieldCheck className="h-5 w-5 shrink-0 text-blue-600" aria-label="Đã xác minh" />
 							</div>
 							<p className="mt-1 text-xs text-slate-500">{provider.category}</p>
-							<p className="mt-3 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5 text-blue-600" />{provider.location}</p>
+							<p className="mt-3 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5 text-blue-600" />{provider.address || "Chưa cập nhật địa chỉ"}</p>
 							<div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-								<span className="flex items-center gap-1 text-slate-600"><Star className="h-4 w-4 fill-amber-400 text-amber-400" />{provider.rating} ({provider.reviewCount})</span>
-								<span className="text-slate-500">{provider.completedJobs} đơn</span>
+								<span className="flex items-center gap-1 text-slate-600"><Star className="h-4 w-4 fill-amber-400 text-amber-400" />Đã xác minh</span>
+								<span className="text-slate-500">{provider.serviceCount} dịch vụ</span>
 							</div>
 							</div>
 						</Link>

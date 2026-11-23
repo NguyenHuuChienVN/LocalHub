@@ -9,8 +9,8 @@ export default function MainLayout() {
 	return (
 		<div className="min-h-screen bg-slate-50 text-slate-900">
 			<Header showSecondaryNav={!isAuthPage} />
-			<main className="pb-16 sm:pb-0"><Outlet /></main>
-			<Footer />
+			<main className={isAuthPage ? "" : "pb-16 sm:pb-0"}><Outlet /></main>
+			<Footer showMobileNav={!isAuthPage} />
 		</div>
 	);
 }

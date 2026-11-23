@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { deleteBooking, getMyBookings, reviewBooking, type BookingStatus, type ServiceBooking } from "../../../api/services/bookings";
 import { getAuthUser } from "../../../features/auth/authStorage";
-import { addServiceReview } from "../../../features/services/serviceReviewStorage";
 
 type BookingFilter = "all" | "upcoming" | "completed" | "cancelled";
 
@@ -111,19 +110,6 @@ export default function BookingsPage() {
 				rating: Number(reviewRating),
 				comment: reviewComment.trim(),
 			});
-			const user = getAuthUser();
-			if (user) {
-				try {
-					addServiceReview(booking.serviceId, {
-						name: user.name,
-						email: user.email,
-						rating: Number(reviewRating),
-						comment: reviewComment.trim(),
-					});
-				} catch {
-					setReviewSubmitError("Đánh giá đã được lưu cho đơn, nhưng chưa cập nhật được danh sách đánh giá dịch vụ.");
-				}
-			}
 			setBookings((current) => current.map((item) => item.id === updated.id ? updated : item));
 			setReviewingId(null);
 			setReviewComment("");

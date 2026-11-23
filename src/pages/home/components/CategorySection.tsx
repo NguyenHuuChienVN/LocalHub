@@ -1,14 +1,23 @@
 import { Grid2X2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import { serviceCategories } from "../../../features/services/mocks";
+import { useEffect, useState } from "react";
+import { getProviderRegistrationCategories, type ProviderRegistrationCategory } from "../../../api/services/providers";
 
 export default function CategorySection() {
 	const [searchParams] = useSearchParams();
 	const selectedCategory = searchParams.get("category") ?? "all";
+	const [categoriesFromApi, setCategoriesFromApi] = useState<ProviderRegistrationCategory[]>([]);
+	useEffect(() => {
+		let isMounted = true;
+		void getProviderRegistrationCategories()
+			.then((rows) => { if (isMounted) setCategoriesFromApi(rows); })
+			.catch(() => {});
+		return () => { isMounted = false; };
+	}, []);
 	const categories = [
 		{ icon: <Grid2X2 className="h-5 w-5" />, name: "Tất cả", href: "/services", selected: selectedCategory === "all" },
-		...serviceCategories.map(({ icon, name }) => ({
-			icon: <span aria-hidden="true" className="text-lg leading-none">{icon}</span>,
+		...categoriesFromApi.map(({ name }) => ({
+			icon: <span aria-hidden="true" className="text-lg leading-none">•</span>,
 			name,
 			href: `/services?category=${encodeURIComponent(name)}`,
 			selected: selectedCategory === name,
@@ -22,7 +31,7 @@ export default function CategorySection() {
 					<h2 className="text-base font-bold text-slate-900">Khám phá theo danh mục</h2>
 					<p className="mt-0.5 text-xs text-slate-500">Chọn nhóm dịch vụ bạn cần</p>
 				</div>
-				<span className="shrink-0 text-xs text-slate-500">{serviceCategories.length} danh mục</span>
+				<span className="shrink-0 text-xs text-slate-500">{categoriesFromApi.length} danh mục</span>
 			</div>
 			<div className="flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				{categories.map(({ icon, name, href, selected }) => (

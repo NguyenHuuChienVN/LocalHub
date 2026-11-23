@@ -7,26 +7,30 @@ import { getProviderRegistrationCategories, registerProvider, type ProviderRegis
 export default function ProviderRegisterPage() {
 	const [categories, setCategories] = useState<ProviderRegistrationCategory[]>([]);
 	const [isLoadingCategories, setIsLoadingCategories] = useState(true);
+	const [categoryLoadAttempt, setCategoryLoadAttempt] = useState(0);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [registrationComplete, setRegistrationComplete] = useState(false);
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+	const [categoriesError, setCategoriesError] = useState("");
 	const [error, setError] = useState("");
 
 	useEffect(() => {
 		let isMounted = true;
+		setIsLoadingCategories(true);
+		setCategoriesError("");
 		void getProviderRegistrationCategories()
 			.then((items) => {
 				if (isMounted) setCategories(items);
 			})
 			.catch((loadError: unknown) => {
-				if (isMounted) setError(loadError instanceof Error ? loadError.message : "Không thể tải danh mục dịch vụ.");
+				if (isMounted) setCategoriesError(loadError instanceof Error ? loadError.message : "Không thể tải danh mục dịch vụ.");
 			})
 			.finally(() => {
 				if (isMounted) setIsLoadingCategories(false);
 			});
 		return () => { isMounted = false; };
-	}, []);
+	}, [categoryLoadAttempt]);
 
 	async function submitRegistration(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -64,7 +68,7 @@ export default function ProviderRegisterPage() {
 	}
 
 	return (
-		<main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6 sm:py-10">
+		<div className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6 sm:py-10">
 			<section className="mx-auto w-full max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
 				<div className="text-center">
 					<img className="mx-auto h-14 w-14 object-contain" src={logo} alt="LocalHub" />
@@ -89,6 +93,10 @@ export default function ProviderRegisterPage() {
 					</div>
 				) : (
 					<form className="mt-6 space-y-4" onSubmit={(event) => void submitRegistration(event)}>
+						{categoriesError && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+							<span>{categoriesError}</span>
+							<button className="font-bold underline disabled:opacity-60" disabled={isLoadingCategories} onClick={() => setCategoryLoadAttempt((attempt) => attempt + 1)} type="button">{isLoadingCategories ? "Đang tải..." : "Thử tải lại danh mục"}</button>
+						</div>}
 						<fieldset className="grid gap-x-4 gap-y-3 border-b border-slate-100 pb-4 sm:grid-cols-2">
 							<legend className="sr-only">Thông tin tài khoản</legend>
 							<div className="mb-1 flex items-center gap-3 sm:col-span-2">
@@ -167,6 +175,6 @@ export default function ProviderRegisterPage() {
 				<li className="flex items-center justify-center gap-2 py-2 text-xs"><CircleCheck aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Xét duyệt nhanh chóng</span></li>
 				<li className="flex items-center justify-center gap-2 py-2 text-xs"><Heart aria-hidden="true" className="h-4 w-4 shrink-0 fill-current" /><span>Đồng hành cùng LocalHub</span></li>
 			</ul>
-		</main>
+		</div>
 	);
 }
