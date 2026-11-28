@@ -69,6 +69,7 @@ test("admin approves provider and full booking review flow works", async () => {
 	let providerProfileId: string | null = null;
 	let customerId: string | null = null;
 	let bookingId: string | null = null;
+	let cancelledBookingId: string | null = null;
 
 	try {
 		const adminRegister = await request("/auth/register", "POST", undefined, {
@@ -167,12 +168,35 @@ test("admin approves provider and full booking review flow works", async () => {
 			(publicReviews.body.data as Array<{ comment: string }>).some((review) => review.comment === "MVP test review"),
 			true,
 		);
+
+		const bookingToCancel = await request("/bookings", "POST", customerToken, {
+			serviceId: service.id,
+			date: "2026-12-31",
+			time: "12:00",
+			location: "MVP cancellation test location",
+			notes: "MVP cancellation test",
+		});
+		assert.equal(bookingToCancel.status, 201);
+		cancelledBookingId = (bookingToCancel.body.data as { id: string }).id;
+
+		const cancelResponse = await request(`/bookings/${cancelledBookingId}/cancel`, "PATCH", customerToken);
+		assert.equal(cancelResponse.status, 200);
+		assert.equal((cancelResponse.body.data as { status: string }).status, "cancelled");
+		assert.equal((await request(`/bookings/${cancelledBookingId}/cancel`, "PATCH", customerToken)).status, 409);
+
+		const customerBookings = await request("/bookings", "GET", customerToken);
+		assert.equal(
+			(customerBookings.body.data as Array<{ id: string; status: string }>)
+				.some((booking) => booking.id === cancelledBookingId && booking.status === "cancelled"),
+			true,
+		);
 	} finally {
 		const client = await db.connect();
 		let cleanupError: unknown = null;
 		try {
 			await client.query("BEGIN");
 			if (bookingId) await client.query("DELETE FROM service_bookings WHERE id = $1::bigint", [bookingId]);
+			if (cancelledBookingId) await client.query("DELETE FROM service_bookings WHERE id = $1::bigint", [cancelledBookingId]);
 			if (providerProfileId) {
 				await client.query("DELETE FROM services WHERE provider_id = $1", [providerProfileId]);
 				await client.query("DELETE FROM providers WHERE id = $1", [providerProfileId]);

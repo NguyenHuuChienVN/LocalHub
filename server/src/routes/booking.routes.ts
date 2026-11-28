@@ -1,7 +1,7 @@
 import { Router } from "express";
 import {
+    cancelMyBooking,
     createBooking,
-    deleteMyBooking,
     getMyBookings,
     getProviderBookings,
     reviewMyBooking,
@@ -13,7 +13,7 @@ const customerRouter = Router();
 customerRouter.use(authenticate);
 customerRouter.get("/", getMyBookings);
 customerRouter.post("/", createBooking);
-customerRouter.delete("/:bookingId", deleteMyBooking);
+customerRouter.patch("/:bookingId/cancel", cancelMyBooking);
 customerRouter.post("/:bookingId/review", reviewMyBooking);
 
 const providerRouter = Router();

@@ -59,9 +59,9 @@ export function getMyBookings(token: string): Promise<ServiceBooking[]> {
 	return request<ServiceBooking[]>(token, "/bookings");
 }
 
-export function deleteBooking(token: string, bookingId: string): Promise<{ id: string }> {
-	return request<{ id: string }>(token, `/bookings/${encodeURIComponent(bookingId)}`, {
-		method: "DELETE",
+export function cancelBooking(token: string, bookingId: string): Promise<ServiceBooking> {
+	return request<ServiceBooking>(token, `/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+		method: "PATCH",
 	});
 }
 

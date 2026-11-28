@@ -181,7 +181,7 @@ export async function getMyBookings(_req: Request, res: Response): Promise<void>
     }
 }
 
-export async function deleteMyBooking(req: Request, res: Response): Promise<void> {
+export async function cancelMyBooking(req: Request, res: Response): Promise<void> {
     const bookingId = req.params.bookingId;
     if (typeof bookingId !== "string" || !/^[1-9]\d{0,18}$/.test(bookingId)) {
         res.status(400).json({ success: false, message: "Mã đơn không hợp lệ" });
@@ -189,17 +189,24 @@ export async function deleteMyBooking(req: Request, res: Response): Promise<void
     }
 
     try {
-        const result = await db.query<{ id: string }>(
-            `DELETE FROM service_bookings
-             WHERE id = $1::bigint AND customer_uuid = $2 AND status IN ('pending', 'confirmed')
-             RETURNING id::text AS id`,
+        const result = await db.query<BookingRow>(
+            `UPDATE service_bookings
+             SET status = 'cancelled', updated_at = now()
+             WHERE id = $1::bigint
+               AND customer_uuid = $2
+               AND status IN ('pending', 'confirmed')
+             RETURNING ${bookingFields}`,
             [bookingId, res.locals.user.id],
         );
-        if (result.rows.length === 0) {
-            res.status(404).json({ success: false, message: "Không tìm thấy đơn hoặc đơn không thể hủy" });
+        if (!result.rowCount) {
+            res.status(409).json({ success: false, message: "Đơn không tồn tại hoặc không thể hủy ở trạng thái hiện tại" });
             return;
         }
-        res.json({ success: true, data: { id: result.rows[0].id } });
+        res.json({
+            success: true,
+            message: "Đã hủy đơn đặt dịch vụ",
+            data: serializeBooking(result.rows[0]),
+        });
     } catch (error: unknown) {
         respondWithBookingError(res, error, "Lỗi khi hủy đơn đặt dịch vụ:", "Không thể hủy đơn lúc này");
     }

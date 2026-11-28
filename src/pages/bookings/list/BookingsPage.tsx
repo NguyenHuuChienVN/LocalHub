@@ -1,7 +1,7 @@
 import { CalendarDays, CalendarX2, CheckCircle2, ChevronRight, MapPin, MessageCircle, RotateCcw, Star, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { deleteBooking, getMyBookings, reviewBooking, type BookingStatus, type ServiceBooking } from "../../../api/services/bookings";
+import { cancelBooking, getMyBookings, reviewBooking, type BookingStatus, type ServiceBooking } from "../../../api/services/bookings";
 import { getAuthUser } from "../../../features/auth/authStorage";
 
 type BookingFilter = "all" | "upcoming" | "completed" | "cancelled";
@@ -85,15 +85,15 @@ export default function BookingsPage() {
 		return () => { isMounted = false; };
 	}, [token]);
 
-	async function handleDeleteBooking(bookingId: string) {
+	async function handleCancelBooking(bookingId: string) {
 		if (!window.confirm("Bạn có chắc chắn muốn hủy đơn này?")) return;
 
 		setPageError("");
 		setUpdatingId(bookingId);
 		try {
-			const deleted = await deleteBooking(token, bookingId);
+			const cancelled = await cancelBooking(token, bookingId);
 			setBookings((current) => current.map((booking) => (
-				booking.id === deleted.id ? { ...booking, status: "cancelled" } : booking
+				booking.id === cancelled.id ? cancelled : booking
 			)));
 		} catch (error) {
 			setPageError(error instanceof Error ? error.message : "Không thể hủy đơn lúc này.");
@@ -155,7 +155,7 @@ export default function BookingsPage() {
 									<div className="flex flex-wrap gap-2">
 										{(booking.status === "pending" || booking.status === "confirmed") && <>
 											<Link className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-blue-50 hover:text-blue-700" to="/support"><MessageCircle className="h-3.5 w-3.5" /> Nhắn tin</Link>
-											<button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 bg-red-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-600 disabled:opacity-60" disabled={updatingId === booking.id} onClick={() => void handleDeleteBooking(booking.id)} type="button"><X className="h-3.5 w-3.5" /> {updatingId === booking.id ? "Đang xóa..." : "Hủy đơn"}</button>
+											<button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 bg-red-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-600 disabled:opacity-60" disabled={updatingId === booking.id} onClick={() => void handleCancelBooking(booking.id)} type="button"><X className="h-3.5 w-3.5" /> {updatingId === booking.id ? "Đang hủy..." : "Hủy đơn"}</button>
 										</>}
 										{booking.status === "completed" && !booking.review && <button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-blue-700" onClick={() => { setReviewingId(booking.id); setReviewRating("5"); setReviewSubmitError(""); }} type="button"><Star className="h-3.5 w-3.5" /> Đánh giá</button>}
 										{booking.review && <span className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Đã đánh giá ({booking.review.rating}/5)</span>}
